@@ -729,6 +729,57 @@ static void t_midi_fx(void)
     render(8);
 }
 
+/* (2.8.6) FX CH notes 0 .. 26: the keys a host lights (seq.c mfx_lit, bit k = key k), as the official firmware's Effect Ch;
+ * the effects (53 .. 79) as before */
+static void t_midi_fx_lights(void)
+{
+    uint32_t a, b, c, d, e, f, g, h;
+    int fx;
+    setup();
+    mi_r = mi_w;
+    song.g[G_ROUTE] = 0;
+    song.g[G_FXCH] = 0;
+    mfx_lit = 0;
+    punch.req = -1, punch.keybit = 0;
+    note_in(4, 0, 100);                                 /* FX CH OFF: nothing lit */
+    a = mfx_lit;
+    note_in(4, 0, 0);
+    song.g[G_FXCH] = 5;
+    note_in(4, 0, 100);                                 /* note 0: key 0 (F3) */
+    note_in(4, 26, 1);                                  /* note 26: key 26 (G5), any velocity */
+    b = mfx_lit;
+    note_in(4, 0, 0);                                   /* a note off clears its key alone */
+    c = mfx_lit;
+    note_in(4, 27, 100);                                /* 27 .. 52: neither a light nor an effect */
+    note_in(5, 3, 100);                                 /* another channel: a note for a track, no light */
+    d = mfx_lit;
+    fx = punch.req;
+    note_in(4, 27, 0);
+    note_in(5, 3, 0);
+    note_in(4, 53, 100);                                /* the effects as before, the lights kept */
+    e = mfx_lit;
+    note_in(4, 53, 0);
+    note_in(4, 12, 100);
+    cc_in(4, 123, 0);                                   /* All Notes Off on the FX channel: every key dark */
+    f = mfx_lit;
+    song.g[G_ROUTE] = 1;                                /* IN = CLOCK: no lights either */
+    note_in(4, 7, 100);
+    g = mfx_lit;
+    note_in(4, 7, 0);
+    song.g[G_ROUTE] = 2 + 4;                            /* IN = CH 5 only: the FX channel (7) still lights */
+    song.g[G_FXCH] = 7;
+    note_in(6, 9, 100);
+    h = mfx_lit;
+    note_in(6, 9, 0);
+    song.g[G_ROUTE] = 0, song.g[G_FXCH] = 0;
+    mfx_lit = 0;
+    printf("  FX CH lights: 0+26 -> %#x, 0 up -> %#x, 27 -> %#x, F3 FX -> %#x\n", b, c, d, e);
+    check(a == 0 && b == (1u | 1u << 26) && c == 1u << 26 && d == c && fx == -1 && e == c && f == 0 && g == 0 &&
+              h == 1u << 9,
+          "MIDI FX CH (2.8.6): notes 0..26 light keys 0..26, a note off or CC 123 clears; IN = CLOCK ignores; effects as before");
+    render(4);
+}
+
 /* (2.7) GLO > MIDI 3 > DR MAP: GM (as before) or 1-16 (16 notes in a row from note 36: the sounds in order, each 16) */
 static void t_drmap(void)
 {
@@ -830,6 +881,7 @@ int main(void)
 {
     setvbuf(stdout, 0, _IONBF, 0);
     t_midi_fx();
+    t_midi_fx_lights();
     t_glide();
     t_insert();
     t_filter();

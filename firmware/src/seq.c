@@ -2170,12 +2170,20 @@ static void chord_revoice(uint32_t sel)
 
 /* 2.7: the punch-in FX over MIDI. On GLO > MIDI 3's FX CH, the notes F3 .. G5 (53 .. 79) are the FM-1's 27 keys with
  * FX held: a note on holds its effect (white keys 1..16, black keys 17..27), its note off lets it go. A key of the
- * FM-1's own (FX + key) takes over at once, and its release ends it; a note off then leaves it alone */
-static uint8_t mfx_key;                          /* the key the FX channel holds, + 1 (0: none) */
+ * FM-1's own (FX + key) takes over at once, and its release ends it; a note off then leaves it alone. 2.8.6: the notes
+ * 0 .. 26 on that channel light the 27 keys instead (on lights, off clears), as on the official firmware */
+static uint8_t mfx_key;                         /* the key the FX channel holds, + 1 (0: none) */
+static volatile uint32_t mfx_lit;                /* (2.8.6) the keys the FX channel lights, bit k = key k (0 = F3): its notes
+                                                  * 0..26, as the official firmware's Effect Ch (ui_input.c keys_lit; cleared by
+                                                  * mfx_lit_poll) */
 static void midi_fx(uint32_t note, int on)
 {
     int32_t fx;
     uint32_t k;
+    if (note < 27u) {                            /* (2.8.6) below the effects: a key's light, for a teaching app or a DAW */
+        mfx_lit = on ? mfx_lit | 1u << note : mfx_lit & ~(1u << note);
+        return;
+    }
     if (note < 53u || note > 79u)
         return;
     k = note - 53u;
@@ -3451,6 +3459,11 @@ static void events_block(uint32_t n)
         if (song.g[G_FXCH] && ch == (uint32_t)song.g[G_FXCH] - 1u && song.g[G_ROUTE] != 1 &&
             (st == 0x90u || st == 0x80u)) {           /* 2.7: the punch-in FX's channel (GLO > MIDI 3), before IN = CH n */
             midi_fx(d1, st == 0x90u && d2);
+            continue;
+        }
+        if (song.g[G_FXCH] && ch == (uint32_t)song.g[G_FXCH] - 1u && song.g[G_ROUTE] != 1 && st == 0xB0u &&
+            d1 == 123u) {                             /* (2.8.6) All Notes Off on the FX channel: every key it lit goes dark */
+            mfx_lit = 0;
             continue;
         }
         if (song.g[G_ROUTE] >= 2) {                   /* 2.6: IN = CH n: that channel only, on the selected
