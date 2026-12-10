@@ -243,6 +243,22 @@ int main(int argc, char **argv)
     /* ---- taps open pages, holds are layers */
     go_home(); ui.force = 1; frame();
     { uint8_t was = song.sel; song.sel = 0; check(keys_guide() == 0u, "synth track, no layer: no landmarks (a piano)"); song.sel = was; }
+    {   /* (2.8.6) the keys the FX channel lights (seq.c midi_fx): lit while playing, under the tiles' pages; dark when FX CH goes */
+        uint8_t was = song.sel;
+        song.sel = 0;
+        song.g[G_FXCH] = 5; frame();
+        mfx_lit = 1u << 3 | 1u << 20; frame();
+        check((keys_lit() & (1u << 3 | 1u << 20)) == (1u << 3 | 1u << 20), "FX CH lights (2.8.6): the keys it lights are lit while playing");
+        press(B_FX); frames(24);
+        check(ui.layer == LY_FX && !(keys_lit() & 1u << 3), "FX CH lights: FX held, the effect tiles show instead");
+        release(B_FX); go_home(); frame();
+        check(mfx_lit == (1u << 3 | 1u << 20), "FX CH lights: kept through a layer");
+        song.g[G_FXCH] = 6; frame();
+        check(mfx_lit == 0u, "FX CH lights: FX CH moved to another channel, every key dark");
+        mfx_lit = 1u; song.g[G_FXCH] = 0; frame();
+        check(mfx_lit == 0u && !(keys_lit() & 1u), "FX CH lights: FX CH OFF, every key dark");
+        song.sel = was; go_home(); frame();
+    }
     tap(B_SEQ); check(cur_fam() == FAM_SEQ, "SEQ tapped: the SEQ pages");
     go_home(); frame();
     tap(B_FX); check(cur_fam() == FAM_FX, "FX tapped: the FX pages");

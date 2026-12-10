@@ -369,6 +369,8 @@ SLOOP takes MIDI from two places at once:
 
 Your sequencer uses the other channels for other gear? GLO → MIDI 2 → **IN = CH 1 … CH 16** (2.6): SLOOP then answers that one channel only, on the selected track, and ignores the rest.
 
+**Key lights from an app (2.8.6).** On GLO → MIDI 3 → **FX CH**, the notes **0 … 26** light the FM-1's 27 keys (F3 … G5) instead of playing, as the Effect Ch does on the official firmware: a note on lights a key, a note off or CC 123 clears it. A teaching app or a DAW can show you which key to play ([GUIDE.md](GUIDE.md#all-the-midi-settings-glo--midi-midi-2-26-and-midi-3-27)).
+
 A USB keyboard plugged **straight into the FM-1** cannot work: both are USB devices, and a USB link needs a host (a computer, a phone, or a USB MIDI host box). Bluetooth MIDI is not supported: SLOOP, like Felucca, never switches the radio on.
 
 ### MIDI out

@@ -161,7 +161,7 @@ UI_SMALL static uint32_t keys_lit(void)
         }
         return m | fm1_in.notes | 1u << drum_black_key(drum_lane);   /* (2.7.1) its sound's black key */
     }
-    m = fm1_in.notes;
+    m = fm1_in.notes | mfx_lit;                    /* (2.8.6) and the keys the FX channel lights (seq.c midi_fx) */
     if (is_drum(t) || lights_notes)                /* the drum track: each hit lights its key; NOTES: the synths too */
         m |= keys_sounding(t);
     return m;
@@ -1101,6 +1101,22 @@ UI_SMALL static void remote_poll(void)
     fm1_remote_btn = m;
 }
 
+/* (2.8.6) the keys the FX channel lights (seq.c midi_fx) go dark when FX CH is turned OFF or moved to another channel,
+ * or the USB link goes: the note offs that would clear them may never come */
+UI_SMALL static void mfx_lit_poll(void)
+{
+    static int16_t ch_was = -1;
+    static uint8_t usb_was;
+    int drop = !song.g[G_FXCH] || (ch_was > 0 && song.g[G_FXCH] != ch_was) || (usb_was && !usb.config);
+    ch_was = song.g[G_FXCH];
+    usb_was = (uint8_t)(usb.config != 0);
+    if (drop && mfx_lit) {
+        fm1_irq_off();                              /* (the audio interrupt's midi_fx writes it too) */
+        mfx_lit = 0;
+        fm1_irq_on();
+    }
+}
+
 UI_SMALL static void ui_input(void)
 {
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
@@ -1111,6 +1127,7 @@ UI_SMALL static void ui_input(void)
     if (pressed || notes)
         ui_input_ms = fm1_ms;
     remote_poll();                                      /* (2.7) the buttons over MIDI */
+    mfx_lit_poll();                                     /* (2.8.6) the keys the FX channel lights */
     pc_poll();                                          /* MIDI Program Change: a sound (2.6, ui.c) */
     midi_chan_fix();                                    /* GLO > MIDI: no channel on two tracks (2.6, ui.c) */
     fm6_poll();                                         /* FM6: PTCH turned -> its patch */
